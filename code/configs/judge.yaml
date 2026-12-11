@@ -1,0 +1,59 @@
+# Évaluation (métriques demandées par l'encadrant, issue GitHub, d'après le cookbook OpenAI
+# « How to evaluate abstractive summarization ») :
+#   - métriques traditionnelles : ROUGE-1/2/L et BERTScore ;
+#   - LLM-juge façon G-Eval : relevance, coherence, consistency (1-5), fluency (1-3) ;
+#   - latence et coût (calculés à partir des générations, voir base.yaml > evaluation).
+# Tout tourne en local : aucune donnée n'est envoyée à une API externe.
+
+judge:
+  enabled: true
+  id: qwen2.5-7b-instruct-awq
+  # Décision du 29/11 : Qwen 7B (d'une autre famille que BioMistral, tient sur un T4 ou une carte de 16 Go).
+  # Nom du dépôt de mémoire : vérifier sur le Hub avant le premier lancement.
+  name: Qwen/Qwen2.5-7B-Instruct-AWQ
+  tokenizer: Qwen/Qwen2.5-7B-Instruct-AWQ
+  quantization: awq
+  max_model_len: 8192          # document + résumé + consignes
+  serve:
+    gpu: 1                     # serveur : carte d'évaluation. Colab : une seule carte, après arrêt de BioMistral
+    port: 18001
+    gpu_memory_utilization: 0.70
+    extra_args: [--enforce-eager]
+  prompt_files:
+    relevance: prompts/geval_relevance.txt
+    coherence: prompts/geval_coherence.txt
+    consistency: prompts/geval_consistency.txt
+    fluency: prompts/geval_fluency.txt
+  temperature: 0.0
+  max_tokens_score: 20          # note seule (JSON {"score": n})
+  max_tokens_justification: 200 # consistency : note + justification courte
+  kappa_min: 0.6                # accord minimal juge / humain pour utiliser le juge sur tout le jeu
+
+rouge:
+  enabled: true                 # ROUGE-1/2/L, F-mesure, découpage français (voir summarization.py)
+
+bertscore:
+  enabled: true
+  batch_size: 32
+  models:
+    - model_type: bert-base-multilingual-cased   # défaut de bert_score pour le français
+      num_layers: null                           # couche par défaut de bert_score
+    # DrBERT désactivé pour l'analyse du 04/12 : son tokenizer (type CamemBERT) plante avec la version de
+    # transformers de Colab, en version lente comme rapide (ValueError, constaté le 02/12). À réactiver
+    # sur le serveur avec une version de transformers compatible.
+    # - model_type: Dr-BERT/DrBERT-7GB           # encodeur médical français
+    #   num_layers: 10
+    #   use_fast_tokenizer: true
+
+minicheck:
+  enabled: false                # désactivé pour le 04/12 : consistency du juge le remplace
+  model_name: flan-t5-large
+  cache_dir: models/minicheck
+
+privacy:
+  enabled: true
+  spacy_model: fr_core_news_lg  # python -m spacy download fr_core_news_lg ; null = expressions régulières seules
+
+# BERTScore : « auto » = GPU s'il y en a un, sinon processeur. Serveur : lancer 03_evaluate.py avec
+# CUDA_VISIBLE_DEVICES=1 pour utiliser la carte d'évaluation.
+device: auto

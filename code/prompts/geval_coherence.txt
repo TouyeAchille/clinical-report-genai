@@ -1,0 +1,18 @@
+Tu vas lire un document médical (compte rendu d'hospitalisation) puis un résumé de ce document.
+Ta tâche : noter le résumé selon UN seul critère. Lis attentivement les consignes et garde-les sous les yeux pendant l'évaluation.
+
+Critère – Cohérence (1 à 5) : qualité de l'ensemble des phrases. Le résumé est-il bien organisé, avec un enchaînement logique (motif, prise en charge, évolution, sortie), sans contradiction entre ses parties ? Il doit former un tout, pas une juxtaposition d'informations.
+
+Étapes d'évaluation :
+1. Lis le document et repère le déroulement du séjour.
+2. Lis le résumé : présente-t-il les informations dans un ordre clair et logique ? Ses parties se contredisent-elles ?
+3. Attribue une note de 1 (très mauvais) à 5 (excellent).
+
+Document :
+{document}
+
+Résumé :
+{summary}
+
+Formulaire d'évaluation (note uniquement) :
+- Cohérence :

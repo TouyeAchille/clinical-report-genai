@@ -1,0 +1,135 @@
+{
+  "created_at": "2026-12-02T13:32:35+00:00",
+  "seed": 42,
+  "dataset": "HealthDataHub/PARHAF",
+  "hf_split": "train",
+  "revision_requested": null,
+  "revision_commit": "60426ccdbbbb335e0281f2e5c236b89100ffbd42",
+  "require_reference": "any",
+  "reference_fields": [
+    "primary_diagnosis",
+    "primary_procedure",
+    "admission_mode",
+    "discharge_mode",
+    "length_of_stay"
+  ],
+  "splits_config": {
+    "ratios": {
+      "train": 0.6,
+      "val": 0.2,
+      "test": 0.2
+    },
+    "stratify_by": "specialty",
+    "min_group_size": 5
+  },
+  "n_source": 4254,
+  "n_kept": 3615,
+  "excluded": {
+    "sans_reference": 639
+  },
+  "files": {
+    "train": {
+      "path": "train.jsonl",
+      "n_patients": 2167,
+      "sha256": "eaf1cded4dd958c7ae714a6a2896100f45c0a21a7e5b118ac1f406aed62c70b3",
+      "specialties": {
+        "ANATOMOPATHOLOGIE": 2,
+        "CANCERO ADULTE": 190,
+        "CARDIOLOGIE": 51,
+        "CHIR ORTHO ET TRAUMATO": 144,
+        "CHIR.CARDIO-VASC.": 23,
+        "CHIRURGIE VISCERALE": 176,
+        "GYNECOLOGIE": 128,
+        "HEMATOLOGIE CLINIQUE": 90,
+        "HEPATO-GASTRO-ENTERO": 102,
+        "MALADIES INFECTIEUSES": 170,
+        "MEDECINE GERIATRIQUE": 92,
+        "MEDECINE INTER-SPECIALITES": 50,
+        "MEDECINE INTERNE": 136,
+        "MEDECINE PEDIATRIQUE": 50,
+        "NEPHROLOGIE": 62,
+        "NEUROLOGIE": 149,
+        "OBSTETRIQUE": 104,
+        "PNEUMOLOGIE": 319,
+        "REANIMATION": 26,
+        "UROLOGIE": 103
+      },
+      "reference_coverage_pct": {
+        "primary_diagnosis": 100.0,
+        "primary_procedure": 28.7,
+        "admission_mode": 44.0,
+        "discharge_mode": 44.0,
+        "length_of_stay": 97.5
+      }
+    },
+    "val": {
+      "path": "val.jsonl",
+      "n_patients": 724,
+      "sha256": "ceca2aa0ad2290714a2e82df3ec2795e9503f719aa19af94c3cfcd05e7a49a62",
+      "specialties": {
+        "ANATOMOPATHOLOGIE": 1,
+        "CANCERO ADULTE": 63,
+        "CARDIOLOGIE": 17,
+        "CHIR ORTHO ET TRAUMATO": 48,
+        "CHIR.CARDIO-VASC.": 8,
+        "CHIRURGIE VISCERALE": 59,
+        "GYNECOLOGIE": 42,
+        "HEMATOLOGIE CLINIQUE": 30,
+        "HEPATO-GASTRO-ENTERO": 34,
+        "MALADIES INFECTIEUSES": 57,
+        "MEDECINE GERIATRIQUE": 31,
+        "MEDECINE INTER-SPECIALITES": 16,
+        "MEDECINE INTERNE": 46,
+        "MEDECINE PEDIATRIQUE": 16,
+        "NEPHROLOGIE": 21,
+        "NEUROLOGIE": 50,
+        "OBSTETRIQUE": 35,
+        "PNEUMOLOGIE": 106,
+        "REANIMATION": 9,
+        "UROLOGIE": 35
+      },
+      "reference_coverage_pct": {
+        "primary_diagnosis": 100.0,
+        "primary_procedure": 28.3,
+        "admission_mode": 44.5,
+        "discharge_mode": 44.5,
+        "length_of_stay": 97.7
+      }
+    },
+    "test": {
+      "path": "test.jsonl",
+      "n_patients": 724,
+      "sha256": "41e0fcc07b0bd5ed12f8370c71395da8cbe815a0d5ae7a3ec02c5579005f19fa",
+      "specialties": {
+        "ANATOMOPATHOLOGIE": 1,
+        "CANCERO ADULTE": 63,
+        "CARDIOLOGIE": 17,
+        "CHIR ORTHO ET TRAUMATO": 48,
+        "CHIR.CARDIO-VASC.": 8,
+        "CHIRURGIE VISCERALE": 59,
+        "GYNECOLOGIE": 42,
+        "HEMATOLOGIE CLINIQUE": 30,
+        "HEPATO-GASTRO-ENTERO": 34,
+        "MALADIES INFECTIEUSES": 57,
+        "MEDECINE GERIATRIQUE": 31,
+        "MEDECINE INTER-SPECIALITES": 16,
+        "MEDECINE INTERNE": 46,
+        "MEDECINE PEDIATRIQUE": 16,
+        "NEPHROLOGIE": 21,
+        "NEUROLOGIE": 50,
+        "OBSTETRIQUE": 35,
+        "PNEUMOLOGIE": 106,
+        "REANIMATION": 9,
+        "UROLOGIE": 35
+      },
+      "reference_coverage_pct": {
+        "primary_diagnosis": 100.0,
+        "primary_procedure": 27.8,
+        "admission_mode": 44.9,
+        "discharge_mode": 44.9,
+        "length_of_stay": 98.5
+      }
+    }
+  },
+  "python": "3.13.16"
+}

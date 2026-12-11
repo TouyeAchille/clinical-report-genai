@@ -1,0 +1,86 @@
+# Configuration commune à tous les scripts. Aucun paramètre en dur dans le code.
+# Les chemins relatifs de `paths` sont résolus par rapport à `paths.root`.
+seed: 42
+
+paths:
+  root: ~/pfe
+  raw: data/raw                # cache Hugging Face de PARHAF
+  splits: data/splits          # train/val/test.jsonl + manifest.json
+  annotations: data/annotations
+  outputs: outputs
+  logs: logs
+
+mlflow:
+  tracking_uri: http://127.0.0.1:15000   # serveur local, accessible par tunnel SSH
+  experiments:
+    data: pfe-data
+    explore: pfe-explore
+    generate: pfe-generation
+    judge: pfe-judge-validation
+
+data:
+  dataset: HealthDataHub/PARHAF
+  split: train                 # split Hugging Face d'origine (PARHAF n'en a qu'un, à vérifier)
+  # Commit du jeu sur le Hub. null = dernière version, donc NON reproductible :
+  # relever le commit affiché par 00_prepare_data.py et le recopier ici.
+  revision: null
+  # Patients retenus : ceux dont structured_abstract contient au moins un champ de référence.
+  #   any               -> au moins un champ rempli parmi reference_fields
+  #   primary_diagnosis -> diagnostic principal obligatoire (règle de l'ancien common.py)
+  require_reference: any
+  reference_fields:
+    - primary_diagnosis
+    - primary_procedure
+    - admission_mode
+    - discharge_mode
+    - length_of_stay
+  # Types de documents donnés au modèle. Utilisé à la GÉNÉRATION seulement :
+  # la séparation des jeux ne dépend ni du modèle ni des types de documents,
+  # pour rester identique quand on change de configuration.
+  doc_types: [CRH]
+  # Espaces et sauts de ligne en trop supprimés avant l'envoi au modèle (comme le run Colab baseline_clean_v1).
+  clean_whitespace: true
+
+splits:
+  ratios: {train: 0.6, val: 0.2, test: 0.2}
+  stratify_by: specialty
+  # Spécialités de moins de N patients regroupées dans "_autres" pour la stratification
+  # (la vraie spécialité reste dans les données).
+  min_group_size: 5
+
+# Valeurs par défaut de la génération, surchargées par configs/models/*.yaml.
+generation:
+  # val pour régler prompts et paramètres ; test UNIQUEMENT pour l'évaluation finale.
+  split: val
+  n_patients: null             # null = tout le jeu ; un entier = échantillon (seed fixée)
+  temperature: 0.0
+  max_tokens: 512              # limite de sortie (plafond si adaptive_max_tokens)
+  adaptive_max_tokens: false   # true : limite = place restante dans la fenêtre, plafonnée à max_tokens
+  min_output_tokens: 384       # si adaptatif : en dessous, le patient est compté en dépassement de contexte
+  repetition_penalty: 1.1      # 1.0 = désactivé
+  traces: true                 # une trace MLflow par appel au modèle
+
+evaluation:
+  # Similarité lexicale (0-1) sous laquelle un libellé est signalé pour relecture.
+  similarity_threshold: 0.70
+  # Part des phrases de la synthèse confirmées par MiniCheck sous laquelle on signale.
+  minicheck_threshold: 0.80
+  # Note de consistency du juge (1-5) à partir de laquelle (incluse) la ligne est à relire.
+  judge_alert_score: 2
+  # Modes d'entrée/sortie ramenés à une liste fermée : PREMIÈRE catégorie (dans l'ordre ci-dessous)
+  # dont un mot-clé apparaît dans le texte (minuscules). L'ordre compte.
+  # Établi sur les valeurs réelles de PARHAF (run Colab baseline_clean_v1, 1 270 patients) :
+  #   entrée : « domicile », « entrée par les urgences », « admission non programmée suite à un
+  #            contact avec le médecin traitant... », « domicile sans passer par le service des urgences »
+  #   sortie : « retour à domicile », « décès », « transfert en soins de suite... », « transfer en psychiatrie »
+  # Revoir avec 01_explore.py (modes.csv) si de nouvelles valeurs apparaissent.
+  mode_vocab:
+    deces: [décès, deces, décédé, decede]
+    transfert: [transfer, transféré, transfere]          # couvre « transfert » et la coquille « transfer »
+    mutation: [mutation]
+    non_programme_medecin: [non programm, médecin traitant, medecin traitant]
+    domicile: [domicile, maison]                          # avant « urgences » : « domicile sans passer par les urgences »
+    urgences: [urgence, sau]
+  # Coûts pour le « coût pour 1 000 comptes rendus ». null = non calculé.
+  gpu_hourly_cost_eur: null    # ex. coût horaire d'un GPU loué équivalent
+  electricity_eur_per_kwh: null  # ex. tarif de l'établissement

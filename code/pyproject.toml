@@ -1,0 +1,22 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "pfe"
+version = "0.2.0"
+description = "PFE – génération et évaluation de résumés de séjour à partir de PARHAF"
+requires-python = ">=3.10"
+# Dépendances minimales du paquet ; l'environnement complet est dans requirements.txt.
+dependencies = [
+    "pyyaml>=6",
+    "pydantic>=2.6",
+    "datasets>=2.19",
+    "huggingface_hub>=0.23",
+]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

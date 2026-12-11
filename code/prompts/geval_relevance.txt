@@ -1,0 +1,19 @@
+Tu vas lire un document médical (compte rendu d'hospitalisation) puis un résumé de ce document.
+Ta tâche : noter le résumé selon UN seul critère. Lis attentivement les consignes et garde-les sous les yeux pendant l'évaluation.
+
+Critère – Pertinence (1 à 5) : le résumé retient-il les informations importantes du document (motif, diagnostic, actes, évolution, mode de sortie, traitements de sortie) et seulement elles ? Pénalise les redondances, les détails secondaires et les informations superflues.
+
+Étapes d'évaluation :
+1. Lis le document et repère les informations cliniques essentielles.
+2. Compare le résumé au document : quelles informations essentielles y figurent, lesquelles manquent ?
+3. Repère les répétitions et les détails sans importance.
+4. Attribue une note de 1 (très mauvais) à 5 (excellent).
+
+Document :
+{document}
+
+Résumé :
+{summary}
+
+Formulaire d'évaluation (note uniquement) :
+- Pertinence :

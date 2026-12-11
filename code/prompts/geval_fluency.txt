@@ -1,0 +1,19 @@
+Tu vas lire un document médical (compte rendu d'hospitalisation) puis un résumé de ce document.
+Ta tâche : noter le résumé selon UN seul critère. Lis attentivement les consignes et garde-les sous les yeux pendant l'évaluation.
+
+Critère – Qualité de la langue (1 à 3) : grammaire, orthographe, ponctuation, choix des mots et construction des phrases, en français médical.
+- 1 = mauvaise : nombreuses erreurs, phrases difficiles à comprendre, mélange de langues ;
+- 2 = moyenne : quelques erreurs ou maladresses, mais le résumé reste compréhensible ;
+- 3 = bonne : peu ou pas d'erreurs, lecture facile.
+
+Étapes d'évaluation :
+1. Lis le résumé et attribue une note de 1 à 3.
+
+Document :
+{document}
+
+Résumé :
+{summary}
+
+Formulaire d'évaluation (note uniquement) :
+- Qualité de la langue :

@@ -1,0 +1,21 @@
+# Surcharge pour Google Colab : à donner EN DERNIER après les autres YAML, par exemple
+#   --config configs/base.yaml configs/models/biomistral_awq.yaml configs/colab.yaml
+#   --config configs/base.yaml configs/models/biomistral_awq.yaml configs/judge.yaml configs/colab.yaml
+paths:
+  root: /content/drive/MyDrive/pfe       # données, sorties et annotations sur Drive (survivent aux coupures)
+
+mlflow:
+  # Base SQLite sur le disque local (peu fiable sur Drive), restaurée et sauvegardée automatiquement.
+  local_dir: /content/mlflow
+  backup_dir: /content/drive/MyDrive/pfe/mlflow_v2
+
+# Une seule carte (T4) : BioMistral puis le juge, l'un après l'autre, sur la carte 0.
+model:
+  serve: {gpu: 0, port: 18000, gpu_memory_utilization: 0.85}
+judge:
+  serve: {gpu: 0, port: 18001, gpu_memory_utilization: 0.80}
+  max_model_len: 6144                    # mémoire du T4 : à augmenter si le chargement réussit
+
+evaluation:
+  # Coût horaire du T4 Colab, à renseigner : (unités de calcul consommées par heure) x (prix d'une unité).
+  gpu_hourly_cost_eur: null

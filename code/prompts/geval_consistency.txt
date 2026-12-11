@@ -1,0 +1,18 @@
+Tu vas lire un document médical (compte rendu d'hospitalisation) puis un résumé de ce document.
+Ta tâche : noter le résumé selon UN seul critère. Lis attentivement les consignes et garde-les sous les yeux pendant l'évaluation.
+
+Critère – Cohérence factuelle (1 à 5) : chaque information du résumé est-elle confirmée par le document ? Pénalise toute information inventée, déformée ou contredite par le document : diagnostic, acte, chiffre, durée, date, traitement, code CIM-10 ou CCAM absent du document.
+
+Étapes d'évaluation :
+1. Lis le document attentivement.
+2. Vérifie une à une les informations du résumé dans le document.
+3. Attribue une note de 1 (plusieurs informations fausses ou inventées) à 5 (aucune erreur), puis justifie en une ou deux phrases en citant les erreurs trouvées.
+
+Document :
+{document}
+
+Résumé :
+{summary}
+
+Formulaire d'évaluation (note et justification courte) :
+- Cohérence factuelle :

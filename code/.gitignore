@@ -1,0 +1,19 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.venv*/
+
+# Jamais dans Git : secrets, données, sorties, modèles, base MLflow
+.hf_token
+*.token
+.env
+data/
+outputs/
+models/
+mlflow/
+mlruns/
+logs/
+*.jsonl
+*.db
