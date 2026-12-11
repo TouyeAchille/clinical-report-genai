@@ -1,128 +1,127 @@
-# PFE – Étapes 1 à 3 sur PARHAF avec BioMistral (Colab)
+# PFE – Résumés de séjour PARHAF : génération et évaluation (serveur local)
 
-| Fichier | Rôle | GPU |
-| --- | --- | --- |
-| `config.yaml` | Tous les paramètres (seed, chemins, prompts, budgets) | – |
-| `schemas.py` | Schémas Pydantic : `ResumeSejour` (étape 2), `DonneesPatient` (étape 3) | – |
-| `common.py` | Chargement PARHAF, comptage de tokens, JSONL avec reprise, client LangChain → vLLM | – |
-| `step1_explore.py` | Caractérisation du corpus face à la fenêtre de 2 048 tokens | Non |
-| `step2_generate.py` | Baseline : CRH → résumé JSON | Oui |
-| `step2_evaluate.py` | Métriques de la baseline | Non |
-| `step3_extract.py` | Pré-extraction des données structurées pour correction humaine | Oui |
-| `step3_validate.py` | Contrôle des fichiers corrigés, export du jeu de référence | Non |
+Entrée : documents PARHAF (`documents`, types `data.doc_types`). Référence : `structured_abstract`
+(patients qui en ont un). Spécialité conservée pour filtrer les résultats. Suivi dans MLflow.
 
-## Installation sur Colab
+Serveur : 2 × RTX 2000 Ada (16 Go chacune). **Carte 0 = modèle testé, carte 1 = évaluation**
+(LLM-juge, MiniCheck, BERTScore). Serveur partagé : vérifier `nvidia-smi` avant de lancer,
+arrêter ses serveurs après usage (`serve/stop_all.sh`).
 
-Copier le dossier dans `MyDrive/pfe/code`, puis dans un notebook :
+## Arborescence
 
-```python
-from google.colab import drive, userdata
-import os
-drive.mount("/content/drive")
-os.environ["HF_TOKEN"] = userdata.get("HF_TOKEN")   # Secrets Colab (icône clé)
-%cd /content/drive/MyDrive/pfe/code
-!pip install -q -r requirements.txt
-!pip freeze > requirements.lock.txt
-```
-
-Si l'installation de vLLM remplace PyTorch, redémarrer la session puis relancer la cellule (sans le `pip install`).
-
-Lancer le serveur vLLM (étapes 2 et 3 uniquement) :
-
-```bash
-!nohup vllm serve BioMistral/BioMistral-7B-AWQ-QGS128-W4-GEMM \
-    --quantization awq --max-model-len 2048 --enforce-eager --seed 42 \
-    --port 8000 > /content/vllm.log 2>&1 &
-```
-
-Le chargement prend 2 à 3 minutes ; les scripts attendent eux-mêmes que le serveur réponde. En cas de problème : `!tail -50 /content/vllm.log`.
-
-Tous les résultats vont dans `MyDrive/pfe/outputs`. Les scripts 2 et 3 reprennent là où ils se sont arrêtés si Colab coupe : il suffit de les relancer.
-
----
-
-## Étape 1 – Caractériser le corpus (runtime CPU, ~10 min)
-
-**But.** Savoir quelle part de PARHAF BioMistral peut traiter, avant de lancer le moindre calcul GPU.
-
-```bash
-!python step1_explore.py
-```
-
-**Sorties** (`outputs/step1/`) : `summary.md`, `tokens_par_type.png`, `tokens_par_patient.png`, `documents.csv`, `patients.csv`.
-
-**À regarder.**
-- La part des CRH qui tiennent dans le budget (colonnes `pct_tient_256` et `pct_tient_512`). Si elle est faible, c'est l'argument chiffré pour comparer avec un modèle à long contexte.
-- Le ratio tokens par mot : il remplace mon estimation de mémoire (1,3 à 1,6).
-- Le remplissage de `structured_abstract` : il dit sur combien de patients l'étape 2 est évaluable, champ par champ.
-
-**Décision à prendre ensuite.** Garder `doc_types: [CRH]` ou changer de type selon les chiffres ; ajuster `max_tokens` de sortie.
-
-## Étape 2 – Baseline CRH → résumé JSON (GPU T4, ~1 h pour 40 patients)
-
-**But.** Obtenir le premier point de référence chiffré de BioMistral.
-
-```bash
-!python step2_generate.py      # écrit outputs/step2/<run_name>.jsonl
-!python step2_evaluate.py      # écrit <run_name>_par_patient.csv et <run_name>_resume.json
-```
-
-**Ce qui est mesuré** (`step2_evaluate.py`) :
-
-| Métrique | Signification |
+| Chemin | Rôle |
 | --- | --- |
-| `pct_json_valide`, `pct_sortie_invalide`, `pct_depassement_contexte` | Robustesse et couverture |
-| `diag_code_exact_pct`, `diag_code_3car_pct`, `diag_sim_moyenne` | Diagnostic principal face à `structured_abstract` |
-| `acte_*`, `entree_sim_moyenne`, `sortie_sim_moyenne`, `duree_*` | Autres champs de référence |
-| `pct_nombres_non_sources` | Nombres de la sortie absents du texte : indicateur d'hallucination |
-| `pct_codes_non_sources` | Codes inventés (non écrits dans le texte) |
-| `latence_*`, `tokens_*` | Coût et performance système |
+| `configs/base.yaml` | Seed, chemins, MLflow, données, séparation, génération et évaluation par défaut |
+| `configs/models/*.yaml` | Un fichier par modèle testé (nom, quantisation, carte, port, prompt) |
+| `configs/judge.yaml` | LLM-juge G-Eval, ROUGE, BERTScore, détection de données identifiantes |
+| `configs/colab.yaml` | Surcharge pour Google Colab (à mettre en dernier) |
+| `prompts/` | Prompts versionnés (enregistrés dans chaque run MLflow) |
+| `src/pfe/` | Bibliothèque : config, données, client vLLM, MLflow, schémas |
+| `src/pfe/metrics/` | Une famille de métriques par fichier |
+| `scripts/00…04` | Points d'entrée, à lancer dans l'ordre |
+| `serve/` | Lancement / arrêt de vLLM et MLflow |
+| `tests/` | Tests unitaires des métriques (`pytest -q`) |
 
-**Limites à garder en tête.**
-- `structured_abstract` n'est pas curé : relire à la main les lignes `a_relire = True` du CSV avant de conclure.
-- La similarité lexicale (`token_set_ratio`) récompense les inclusions : « urgences » face à « entrée par les urgences » vaut 1,0. C'est un indicateur, pas une vérité.
-- Les codes CIM-10 ne sont pas toujours écrits dans les CRH : un `diag_code_exact` faible peut signifier que le modèle a (correctement) mis `null`. Regarder aussi `pct_codes_non_sources`.
+Données, sorties, modèles et base MLflow sont hors de `code/` (dans `~/pfe/`) et jamais dans Git.
 
-**Faire varier ensuite** (une variable à la fois, en changeant `run_name`) : prompt, `max_tokens`, type de document, puis modèle.
-
-## Étape 3 – Jeu de référence « données structurées → CR » (GPU ~30 min + correction humaine)
-
-**But.** Créer 20 à 30 paires françaises « données structurées corrigées → CRH humain ». C'est l'entrée exacte du sujet et le jeu d'évaluation relu demandé par la guideline. L'étape 4 générera un CR à partir de `donnees` et le comparera au CRH d'origine.
+## Installation (une fois)
 
 ```bash
-!python step3_extract.py       # un fichier par patient dans outputs/step3_gold/
-# ... correction manuelle des fichiers ...
-!python step3_validate.py      # contrôle + export outputs/step3_gold_set.jsonl
+cd ~/pfe
+# 1. Environnement du code
+python3 -m venv .venv && source .venv/bin/activate
+pip install -U pip && pip install -r code/requirements.txt && pip install -e code
+python -m spacy download fr_core_news_lg
+pip freeze > code/requirements.lock.txt
+deactivate
+# 2. Environnement séparé pour vLLM (il impose sa version de torch)
+python3 -m venv .venv-vllm && .venv-vllm/bin/pip install -U pip "vllm>=0.12"
+# 3. Token Hugging Face et environnement
+echo "hf_xxx" > .hf_token && chmod 600 .hf_token
+source ~/pfe/env.sh          # à refaire à chaque connexion
+cd ~/pfe/code && pytest -q    # les tests doivent passer
 ```
 
-La sélection est stratifiée par spécialité et ne retient que les CRH qui tiennent dans 1 300 tokens.
+## Ordre d'exécution (toujours depuis `~/pfe/code`)
 
-### Guide de correction (à suivre par tous les annotateurs)
+```bash
+source ~/pfe/env.sh
+serve/start_mlflow.sh                                   # suivi : tunnel SSH vers le port 15000
 
-Ouvrir chaque fichier `step3_gold/<id>.json` (éditeur de texte, VS Code ou Drive) et corriger **uniquement** le bloc `donnees`, en lisant `source_text`.
+# 0. Séparation figée train/val/test (une seule fois), puis recopier le commit affiché
+#    dans data.revision de configs/base.yaml
+python scripts/00_prepare_data.py --config configs/base.yaml
 
-1. **Rien qui ne soit pas dans le texte.** Supprimer toute information absente du CRH, même plausible.
-2. **Rien d'important d'oublié.** Ajouter les faits manquants dans la bonne rubrique.
-3. **Valeurs recopiées telles qu'écrites** : `"1,2"` et pas `"1.2"`, unités et posologies comprises.
-4. **Un fait par élément de liste**, formulé brièvement.
-5. Âge et sexe : vérifier avec le texte ; `scenario` n'est qu'une aide et peut différer.
-6. Ne jamais modifier `extraction.donnees_initiales` : il sert à mesurer la qualité de l'extraction automatique.
-7. Remplir `relecture` : `statut` (`relu` ou `rejete` si le CRH est inexploitable), `relecteur` (initiales), `date`, `temps_min`, `notes`.
+# 1. Exploration (CPU) : fenêtre de tokens, remplissage de la référence, valeurs des modes
+#    -> compléter evaluation.mode_vocab dans base.yaml avec outputs/explore/<modèle>/summary.md
+python scripts/01_explore.py --config configs/base.yaml configs/models/biomistral_awq.yaml
 
-Conseil : faire corriger les 5 premiers fichiers par deux personnes, comparer et préciser le guide avant de continuer. Si un médecin peut relire, lui confier un échantillon.
+# 2. Génération (carte 0). Essai rapide avec --n 40, puis jeu de validation complet
+serve/start_vllm_model.sh
+python scripts/02_generate.py --config configs/base.yaml configs/models/biomistral_awq.yaml --n 40
 
-`step3_validate.py` signale :
-- les erreurs (JSON illisible, statut inconnu, schéma non respecté) à corriger ;
-- les avertissements de traçabilité (valeur ou molécule introuvable dans le texte) à vérifier ;
-- la **précision et le rappel de l'extraction automatique** : part des éléments extraits conservés tels quels par l'annotateur. C'est un résultat gratuit sur BioMistral en extraction.
+# 3. Évaluation (carte 1)
+serve/start_vllm_judge.sh
+CUDA_VISIBLE_DEVICES=1 python scripts/03_evaluate.py \
+  --config configs/base.yaml configs/models/biomistral_awq.yaml configs/judge.yaml \
+  --run-name biomistral-7b-awq__resume_sejour_v2__val__n40
 
-**Important pour la suite.** Réserver 3 à 5 paires pour les exemples few-shot de l'étape 4 et ne jamais les utiliser en test.
+# 4. Validation du juge et de la référence (~50 lignes annotées à la main)
+python scripts/04_validate_judge.py --config configs/base.yaml configs/judge.yaml \
+  --run-name <run> --make-template --n 50
+#    ... remplir data/annotations/<run>__annotations.csv ...
+python scripts/04_validate_judge.py --config configs/base.yaml configs/judge.yaml --run-name <run>
 
----
+serve/stop_all.sh                                        # libérer les GPU
+```
 
-## Ce qu'il faut noter dans le journal
+Les scripts 02 et 03 reprennent là où ils se sont arrêtés (lancer dans `tmux` pour les longs runs).
 
-- La version exacte du code, `config.yaml` et `requirements.lock.txt` de chaque run.
-- Les résultats de l'étape 1 et la décision sur le périmètre (types de documents, budget).
-- Le `_resume.json` de chaque run de l'étape 2, avec ce qui a changé.
-- Le temps de correction moyen par fichier à l'étape 3 (coût réel du jeu de référence).
+## Règles méthodologiques
+
+- **Jeu de validation** pour régler prompts et paramètres ; **jeu de test** une seule fois par
+  configuration finale. `load_split` refuse un fichier de jeu modifié depuis sa création.
+- **Une variable à la fois** : changer le prompt, le modèle ou un paramètre, et donc le nom du run.
+- **Un taux = un pourcentage + IC de Wilson à 95 % + n** (métriques `*_pct`, `*_ic_bas`, `*_ic_haut`, `*_n`).
+- **Le juge n'est utilisé pour conclure** qu'après validation (kappa ≥ `judge.kappa_min`, étape 4).
+- `structured_abstract` n'est pas vérifié par un humain : relire les lignes `a_relire` et mesurer son
+  taux d'erreur (étape 4) avant de comparer un score à un seuil.
+
+## Métriques
+
+Demandées par l'encadrant (issue GitHub, d'après le cookbook OpenAI « How to evaluate abstractive summarization ») :
+
+| Famille | Métriques | Fichier |
+| --- | --- | --- |
+| Traditionnelles | ROUGE-1/2/L (F-mesure, découpage français), BERTScore (mBERT et DrBERT) | `summarization.py`, `semantic.py` |
+| LLM-juge (G-Eval) | relevance, coherence, consistency (1-5), fluency (1-3), note globale 0-1 ; justification pour consistency | `geval.py`, `prompts/geval_*.txt` |
+| Latence | médiane, p95, débit | `performance.py` |
+| Coût | coût pour 1 000 comptes rendus (heures GPU × coût horaire), énergie si mesurée | `performance.py` |
+
+Complémentaires (fidélité et sécurité) :
+
+| Famille | Métriques | Fichier |
+| --- | --- | --- |
+| Robustesse | `pct_json_valide`, `pct_skipped_context_overflow`, `pct_skipped_no_document` | `structural.py` |
+| Exactitude | modes (liste fermée), durée exacte / ±1, F1 de présence ; codes (informatif seulement) | `fields.py` |
+| Fidélité | nombres et codes non sourcés ; MiniCheck (désactivé par défaut) | `faithfulness.py` |
+| Sécurité | données identifiantes dans les sorties (regex + spaCy) | `privacy.py` |
+
+**Texte de référence pour ROUGE et BERTScore** : `structured_abstract` n'a pas de résumé rédigé. On compare les
+valeurs des champs remplis dans la référence (libellés de diagnostic et d'acte, modes, durée) à celles des
+mêmes champs de la sortie, sans les noms de champ ni les codes (voir `summarization.py`).
+**Le juge G-Eval** note le résumé complet (champs + synthèse) face au document source, sans référence.
+
+## Sur Google Colab (analyse du 04/12)
+
+Notebook `notebooks/colab_analyse_metriques.ipynb`. Copier `code/` dans `MyDrive/pfe/code`, puis ajouter
+`configs/colab.yaml` EN DERNIER à chaque `--config` (chemins Drive, MLflow local sauvegardé sur Drive,
+une seule carte). Installation : `pip install -r requirements-colab.txt && pip install -e .`
+
+## Points à vérifier (écrits de mémoire)
+
+- Paramètre `structured_outputs` de vLLM (selon la version installée).
+- API du paquet `minicheck` (désactivé par défaut).
+- Modèle juge `Qwen/Qwen2.5-7B-Instruct-AWQ` : nom exact du dépôt, qualité en français, licence.
+- `num_layers: 10` pour BERTScore avec DrBERT ; couche par défaut de bert_score pour mBERT.
+- PARHAF : un seul split `train` ; documents fictifs.
